@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta content="default-src 'none'; style-src * 'unsafe-inline'; script-src * 'unsafe-inline'; img-src * data: blob:; font-src * data:; media-src * data: blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'" http-equiv="Content-Security-Policy"/>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>乐器培训班智能排课工具</title>
+<!-- Tailwind CSS -->
+<script src="https://image.uc.cn/s/uae/g/3n/mos-production/0915/3.4.17.js"></script>
+<!-- Font Awesome -->
+<script src="https://image.uc.cn/s/uae/g/3n/mos-production/fontawesome-free-7.1.0-web/js/all.min.js"></script>
+<!-- html2canvas for image export -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<link href="https://image.uc.cn/s/uae/g/3n/mos-production/fontawesome-free-7.1.0-web/css/fontawesome.min.css" rel="stylesheet"/>
+<style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c7c7c7; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+
+        /* Table Styling */
+        .schedule-table th, .schedule-table td {
+            min-width: 100px;
+        }
+        
+        /* Toast Animation */
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideIn 0.3s ease-out forwards;
+        }
+
+        /* Print Styles */
+        @media print {
+            .no-print { display: none !important; }
+            .print-full { width: 100% !important; overflow: visible !important; }
+            body { background: white; }
+            .schedule-container { box-shadow: none; border: 1px solid #ddd; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans h-screen flex flex-col overflow-hidden">
+<!-- Header -->
+<header class="bg-indigo-600 text-white shadow-md flex-none z-10">
+<div class="container mx-auto px-4 py-3 flex justify-between items-center">
+<div class="flex items-center gap-3">
+<button class="md:hidden bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded text-sm flex items-center gap-1 transition-colors" id="toggle-sidebar-btn" onclick="toggleSidebar()">
+<i class="fa-solid fa-eye"></i>
+<span id="toggle-btn-text">查看课程表</span>
+</button>
+<i class="fa-solid fa-music text-2xl"></i>
+<h1 class="text-xl font-bold tracking-wide">乐器培训班排课助手</h1>
+</div>
+<div class="text-sm opacity-90" id="current-time-display"></div>
+</div>
+</header>
+<!-- Main Content -->
+<div class="flex flex-col md:flex-row flex-1 overflow-hidden">
+<!-- Left Sidebar: Inputs & Settings -->
+<aside id="sidebar" class="w-full md:w-1/3 lg:w-1/4 bg-white border-r border-gray-200 flex flex-col no-print shadow-lg z-10 transition-all duration-300 md:overflow-y-auto overflow-y-auto max-h-[45vh] md:max-h-none">
+<!-- Tabs -->
+<div class="flex border-b border-gray-200">
+<button class="flex-1 py-3 text-indigo-600 border-b-2 border-indigo-600 font-medium bg-indigo-50 transition-colors" id="tab-student" onclick="switchTab('student')">
+<i class="fa-solid fa-user-plus mr-2"></i>添加学生
+                </button>
+<button class="flex-1 py-3 text-gray-500 hover:text-indigo-600 font-medium transition-colors" id="tab-settings" onclick="switchTab('settings')">
+<i class="fa-solid fa-sliders mr-2"></i>课程设置
+                </button>
+</div>
+<!-- Tab Content: Student Form -->
+<div class="p-5 space-y-6" id="content-student">
+<form id="student-form" onsubmit="handleAddStudent(event)">
+<!-- Name -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">学生姓名</label>
+<input class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow" id="stu-name" placeholder="例如：李明" required="" type="text"/>
+</div>
+<!-- Instrument -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">乐器类型</label>
+<div class="relative">
+<select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none bg-white" id="stu-instrument">
+<option value="竹笛">🪈竹笛</option>
+<option value="葫芦丝">🎼葫芦丝</option>
+</select>
+<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+<i class="fa-solid fa-chevron-down text-xs"></i>
+</div>
+</div>
+</div>
+<!-- Frequency -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">课程频率</label>
+<div class="grid grid-cols-3 gap-2">
+<label class="cursor-pointer">
+<input checked="" class="peer sr-only" name="frequency" type="radio" value="1"/>
+<div class="text-center py-2 border rounded-md peer-checked:bg-indigo-100 peer-checked:border-indigo-500 peer-checked:text-indigo-700 text-sm hover:bg-gray-50 transition-all">每周1次</div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="frequency" type="radio" value="2"/>
+<div class="text-center py-2 border rounded-md peer-checked:bg-indigo-100 peer-checked:border-indigo-500 peer-checked:text-indigo-700 text-sm hover:bg-gray-50 transition-all">每周2次</div>
+</label>
+<label class="cursor-pointer">
+<input class="peer sr-only" name="frequency" type="radio" value="custom"/>
+<div class="text-center py-2 border rounded-md peer-checked:bg-indigo-100 peer-checked:border-indigo-500 peer-checked:text-indigo-700 text-sm hover:bg-gray-50 transition-all">自定义</div>
+</label>
+</div>
+<input class="hidden mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm" id="custom-freq" max="7" min="1" placeholder="每周次数" type="number"/>
+</div>
+<!-- Availability -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2">可用时间段 (手动输入)</label>
+<textarea class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow text-sm" id="stu-availability" rows="6" placeholder="每行输入一个可用时间段，格式：周X HH:MM&#10;例如：&#10;周一 09:00&#10;周一 10:00&#10;周二 14:00&#10;周三 15:00&#10;&#10;也可用逗号分隔同一周的多个时间：&#10;周一 09:00, 10:00, 11:00&#10;&#10;支持时间范围（按设定时长拆分）：&#10;周一 14:00-16:00"></textarea>
+<p class="text-xs text-gray-500 mt-1">请手动输入学生方便上课的时间段。格式："周X HH:MM"。</p>
+<div class="mt-2 flex flex-wrap gap-1 text-xs hidden" id="availability-preview">
+<!-- Parsed slots preview -->
+</div>
+</div>
+<button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-md shadow transition-transform active:scale-95 flex justify-center items-center gap-2" type="submit">
+<i class="fa-solid fa-plus"></i> 添加到列表
+                    </button>
+</form>
+<!-- Added Students List (Mini View) -->
+<div class="border-t pt-4">
+<h3 class="text-sm font-bold text-gray-700 mb-2 flex justify-between items-center">
+                        待排课学生 
+                        <span class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full" id="student-count">0</span>
+</h3>
+<ul class="space-y-2 max-h-40 overflow-y-auto" id="student-list-mini">
+<!-- Populated by JS -->
+<li class="text-center text-gray-400 text-sm py-4 italic">暂无学生信息</li>
+</ul>
+</div>
+</div>
+<!-- Tab Content: Settings -->
+<div class="p-5 space-y-6 hidden" id="content-settings">
+<!-- Duration -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">单次课程时长</label>
+<div class="flex gap-2">
+<button class="duration-btn flex-1 py-2 border rounded-md text-sm hover:bg-gray-50 transition-colors bg-indigo-50 border-indigo-500 text-indigo-700" data-val="30" onclick="setDuration(30)" type="button">30分钟</button>
+<button class="duration-btn flex-1 py-2 border rounded-md text-sm hover:bg-gray-50 transition-colors" data-val="45" onclick="setDuration(45)" type="button">45分钟</button>
+<button class="duration-btn flex-1 py-2 border rounded-md text-sm hover:bg-gray-50 transition-colors" data-val="60" onclick="setDuration(60)" type="button">60分钟</button>
+</div>
+</div>
+<!-- Date Range -->
+<div class="grid grid-cols-2 gap-4">
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">开始日期</label>
+<input class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-indigo-500" id="start-date" type="date"/>
+</div>
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">结束日期</label>
+<input class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-indigo-500" id="end-date" type="date"/>
+</div>
+</div>
+<!-- Time Slots -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-1">课程时间段 (用逗号分隔)</label>
+<textarea class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-indigo-500" id="time-slots-input" rows="3"></textarea>
+<p class="text-xs text-gray-500 mt-1">设定每天可排课的时间段，用逗号分隔。格式：HH:MM。</p>
+</div>
+<!-- Rules -->
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2">排课规则</label>
+<div class="space-y-2">
+<label class="flex items-center space-x-2 cursor-pointer">
+<input checked="" class="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500" disabled="" id="rule-conflict" type="checkbox"/>
+<span class="text-sm text-gray-600">自动避免时间冲突 (核心)</span>
+</label>
+<label class="flex items-center space-x-2 cursor-pointer">
+<input class="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500" id="rule-continuous" type="checkbox"/>
+<span class="text-sm text-gray-600">优先连续时间段 (实验性)</span>
+</label>
+</div>
+</div>
+<div class="pt-4 border-t">
+<button class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-md shadow-lg transition-transform active:scale-95 flex justify-center items-center gap-2" onclick="runAutoSchedule()">
+<i class="fa-solid fa-wand-magic-sparkles"></i> 一键智能排课
+                    </button>
+<button class="w-full mt-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-2 rounded-md transition-colors" onclick="clearSchedule()">
+                        清空排课结果
+                    </button>
+</div>
+</div>
+<!-- Export Actions -->
+<div class="mt-auto p-4 bg-gray-50 border-t border-gray-200 no-print">
+<div class="grid grid-cols-2 gap-2">
+<button class="flex items-center justify-center gap-2 px-3 py-2 bg-white border border-gray-300 rounded shadow-sm text-sm hover:bg-gray-100" onclick="window.print()">
+<i class="fa-solid fa-print"></i> 打印
+                    </button>
+<button class="flex items-center justify-center gap-2 px-3 py-2 bg-white border border-gray-300 rounded shadow-sm text-sm hover:bg-gray-100" onclick="exportData()">
+<i class="fa-solid fa-floppy-disk"></i> 导出数据
+                    </button>
+<button class="flex items-center justify-center gap-2 px-3 py-2 bg-indigo-600 text-white border border-indigo-600 rounded shadow-sm text-sm hover:bg-indigo-700 transition-colors" onclick="downloadAsImage()">
+<i class="fa-solid fa-image"></i> 下载图片
+                    </button>
+<button class="flex items-center justify-center gap-2 px-3 py-2 bg-white border border-gray-300 rounded shadow-sm text-sm hover:bg-gray-100" onclick="clearSchedule()">
+<i class="fa-solid fa-trash-can"></i> 清空
+                    </button>
+</div>
+</div>
+</aside>
+<!-- Right Main: Schedule View -->
+<main class="flex-1 flex flex-col bg-gray-100 overflow-hidden relative">
+<!-- Toolbar -->
+<div class="bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center shadow-sm flex-none">
+<div>
+<h2 class="text-lg font-bold text-gray-800">课程表预览</h2>
+<p class="text-xs text-gray-500" id="schedule-summary">请设置日期范围并添加学生后开始排课</p>
+</div>
+<div class="flex gap-2">
+<div class="flex items-center gap-1 text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+<span class="w-3 h-3 bg-indigo-100 border border-indigo-200 inline-block"></span> 已排
+                        <span class="w-3 h-3 bg-red-100 border border-red-200 inline-block ml-1"></span> 冲突
+                        <span class="w-3 h-3 bg-white border border-gray-200 inline-block ml-1"></span> 空闲
+                    </div>
+</div>
+</div>
+<!-- Schedule Container -->
+<div class="flex-1 overflow-auto p-4 schedule-container print-full">
+<div class="min-w-max bg-white rounded-lg shadow border border-gray-200 overflow-hidden" id="schedule-wrapper">
+<!-- Empty State -->
+<div class="flex flex-col items-center justify-center h-96 text-gray-400" id="empty-state">
+<i class="fa-regular fa-calendar-plus text-6xl mb-4 text-gray-300"></i>
+<p class="text-lg">暂无排课数据</p>
+<p class="text-sm">请在左侧添加学生并点击“一键智能排课”</p>
+</div>
+<!-- Table -->
+<table class="schedule-table w-full border-collapse hidden text-sm" id="schedule-table">
+<thead class="bg-gray-50 sticky top-0 z-10 shadow-sm">
+<tr id="table-header-row">
+<th class="border border-gray-300 p-2 text-left bg-gray-100 w-24 sticky left-0 z-20">时间段</th>
+<!-- Dates will be injected here -->
+</tr>
+</thead>
+<tbody id="table-body">
+<!-- Rows will be injected here -->
+</tbody>
+</table>
+</div>
+</div>
+</main>
+</div>
+<!-- Toast Container -->
+<div class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none" id="toast-container"></div>
+<!-- Student Detail Modal (For Manual Adjustment) -->
+<div class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center" id="slot-modal">
+<div class="bg-white rounded-lg shadow-xl w-96 max-w-full m-4 overflow-hidden">
+<div class="bg-indigo-600 px-4 py-3 flex justify-between items-center text-white">
+<h3 class="font-bold" id="modal-title">课程详情</h3>
+<button class="hover:bg-indigo-700 rounded p-1 transition-colors" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<div class="p-4">
+<div id="modal-content">
+<!-- Dynamic Content -->
+</div>
+</div>
+<div class="bg-gray-50 px-4 py-3 flex justify-end gap-2" id="modal-actions">
+<!-- Actions -->
+</div>
+</div>
+</div>
+<!-- JavaScript Logic -->
+<script>
+        // --- Configuration & State ---
+        const TIME_SLOTS = [
+            '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00',
+            '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'
+        ];
+        const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        
+        let state = {
+            students: [], // { id, name, instrument, frequency, availability: Set('Mon-09:00') }
+            settings: {
+                duration: 30,
+                startDate: '',
+                endDate: ''
+            },
+            schedule: {}, // Key: 'YYYY-MM-DD-HH:mm', Value: { studentId, studentName, instrument }
+            conflicts: {}, // Key: 'YYYY-MM-DD-HH:mm', Value: [{ studentName, instrument }]
+            dates: [] // Array of date strings 'YYYY-MM-DD'
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initTimeSlotsInput();
+            initDateInputs();
+            setupAvailabilityInput();
+            updateStudentCount();
+            setupFrequencyListener();
+
+            // Set default dates
+            const today = new Date();
+            const nextWeek = new Date(today);
+            nextWeek.setDate(today.getDate() + 7);
+
+            document.getElementById('start-date').valueAsDate = today;
+            document.getElementById('end-date').valueAsDate = nextWeek;
+
+            // Load saved state from localStorage
+            loadState();
+
+            updateTimeDisplay();
+            setInterval(updateTimeDisplay, 60000);
+        });
+
+        function updateTimeDisplay() {
+            const now = new Date();
+            document.getElementById('current-time-display').textContent = now.toLocaleString('zh-CN', { hour12: false });
+        }
+
+        function initTimeSlotsInput() {
+            // Initialize the time-slots textarea from the TIME_SLOTS constant
+            const textarea = document.getElementById('time-slots-input');
+            if (!textarea.value.trim()) {
+                textarea.value = TIME_SLOTS.join(', ');
+            }
+            // Listen for changes and save
+            textarea.addEventListener('change', () => saveState());
+        }
+
+        function initDateInputs() {
+            document.getElementById('start-date').addEventListener('change', (e) => {
+                state.settings.startDate = e.target.value;
+                saveState();
+            });
+            document.getElementById('end-date').addEventListener('change', (e) => {
+                state.settings.endDate = e.target.value;
+                saveState();
+            });
+        }
+
+        // --- UI Interactions ---
+        function switchTab(tab) {
+            const studentTab = document.getElementById('tab-student');
+            const settingsTab = document.getElementById('tab-settings');
+            const studentContent = document.getElementById('content-student');
+            const settingsContent = document.getElementById('content-settings');
+
+            if (tab === 'student') {
+                studentTab.className = "flex-1 py-3 text-indigo-600 border-b-2 border-indigo-600 font-medium bg-indigo-50 transition-colors";
+                settingsTab.className = "flex-1 py-3 text-gray-500 hover:text-indigo-600 font-medium transition-colors";
+                studentContent.classList.remove('hidden');
+                settingsContent.classList.add('hidden');
+            } else {
+                settingsTab.className = "flex-1 py-3 text-indigo-600 border-b-2 border-indigo-600 font-medium bg-indigo-50 transition-colors";
+                studentTab.className = "flex-1 py-3 text-gray-500 hover:text-indigo-600 font-medium transition-colors";
+                settingsContent.classList.remove('hidden');
+                studentContent.classList.add('hidden');
+            }
+        }
+
+        function setDuration(mins) {
+            state.settings.duration = mins;
+            document.querySelectorAll('.duration-btn').forEach(btn => {
+                if (parseInt(btn.dataset.val) === mins) {
+                    btn.className = "duration-btn flex-1 py-2 border rounded-md text-sm hover:bg-gray-50 transition-colors bg-indigo-50 border-indigo-500 text-indigo-700";
+                } else {
+                    btn.className = "duration-btn flex-1 py-2 border rounded-md text-sm hover:bg-gray-50 transition-colors";
+                }
+            });
+            saveState();
+        }
+
+        function setupFrequencyListener() {
+            const radios = document.getElementsByName('frequency');
+            const customInput = document.getElementById('custom-freq');
+            
+            radios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    if (e.target.value === 'custom') {
+                        customInput.classList.remove('hidden');
+                    } else {
+                        customInput.classList.add('hidden');
+                    }
+                });
+            });
+        }
+
+        function setupAvailabilityInput() {
+            const textarea = document.getElementById('stu-availability');
+            const preview = document.getElementById('availability-preview');
+
+            textarea.addEventListener('input', () => {
+                const text = textarea.value.trim();
+                if (!text) {
+                    preview.classList.add('hidden');
+                    preview.innerHTML = '';
+                    return;
+                }
+                const slots = parseAvailabilityText(text);
+                if (slots.size > 0) {
+                    preview.classList.remove('hidden');
+                    preview.innerHTML = '';
+                    const sorted = Array.from(slots).sort();
+                    sorted.forEach(slot => {
+                        const span = document.createElement('span');
+                        span.className = 'bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-200';
+                        span.textContent = slot;
+                        preview.appendChild(span);
+                    });
+                } else {
+                    preview.classList.remove('hidden');
+                    preview.innerHTML = '<span class="text-red-500">未能解析到有效时间段，请检查格式</span>';
+                }
+            });
+        }
+
+        function parseAvailabilityText(text) {
+            const slots = new Set();
+            // Support formats:
+            // "周一 09:00" - single slot
+            // "周一 09:00, 10:00, 11:00" - multiple times on same day
+            // "周一 09:00-11:00" - time range
+            // Each line can be a different day
+
+            const lines = text.split(/[\n\r]+/);
+            lines.forEach(line => {
+                line = line.trim();
+                if (!line) return;
+
+                // Try to extract day name from the line
+                const dayMatch = line.match(/(周[一二三四五六日])/);
+                if (!dayMatch) return;
+
+                const day = dayMatch[1];
+
+                // Extract all time patterns from the line
+                // Pattern 1: HH:MM-HH:MM (range)
+                // Pattern 2: HH:MM (single)
+                const timeRangeMatch = line.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/g);
+                const singleTimeMatch = line.match(/(\d{1,2}:\d{2})/g);
+
+                if (timeRangeMatch) {
+                    timeRangeMatch.forEach(range => {
+                        const parts = range.split(/\s*-\s*/);
+                        const startTime = parts[0].trim();
+                        const endTime = parts[1].trim();
+                        // Generate hourly slots between start and end
+                        const generated = generateSlotsInRange(startTime, endTime);
+                        generated.forEach(t => slots.add(`${day}-${t}`));
+                    });
+                    // Remove these times from singleTimeMatch to avoid duplicates
+                    if (singleTimeMatch) {
+                        const rangeTimes = [];
+                        timeRangeMatch.forEach(range => {
+                            const parts = range.split(/\s*-\s*/);
+                            rangeTimes.push(parts[0].trim(), parts[1].trim());
+                        });
+                        // Keep only times not part of a range
+                        const standaloneTimes = singleTimeMatch.filter(t => {
+                            return !timeRangeMatch.some(r => r.includes(t));
+                        });
+                        standaloneTimes.forEach(t => slots.add(`${day}-${t}`));
+                    }
+                } else if (singleTimeMatch) {
+                    singleTimeMatch.forEach(t => slots.add(`${day}-${t}`));
+                }
+            });
+            return slots;
+        }
+
+        function generateSlotsInRange(startTime, endTime) {
+            const slots = [];
+            const duration = state.settings.duration; // minutes
+            const [startH, startM] = startTime.split(':').map(Number);
+            const [endH, endM] = endTime.split(':').map(Number);
+            let current = startH * 60 + startM;
+            const end = endH * 60 + endM;
+
+            while (current < end) {
+                const h = Math.floor(current / 60);
+                const m = current % 60;
+                const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                slots.push(timeStr);
+                current += duration;
+            }
+            return slots;
+        }
+
+        // --- Student Management ---
+        function handleAddStudent(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('stu-name').value.trim();
+            const instrument = document.getElementById('stu-instrument').value;
+            
+            // Get Frequency
+            let freq = 1;
+            const freqType = document.querySelector('input[name="frequency"]:checked').value;
+            if (freqType === 'custom') {
+                freq = parseInt(document.getElementById('custom-freq').value) || 1;
+            } else {
+                freq = parseInt(freqType);
+            }
+
+            // Get Availability from textarea
+            const availText = document.getElementById('stu-availability').value.trim();
+            if (!availText) {
+                showToast('请输入至少一个可用时间段', 'error');
+                return;
+            }
+            const availability = parseAvailabilityText(availText);
+            if (availability.size === 0) {
+                showToast('未能解析到有效时间段，请检查格式（例如：周一 09:00）', 'error');
+                return;
+            }
+
+            const student = {
+                id: Date.now().toString(),
+                name,
+                instrument,
+                frequency: freq,
+                availability
+            };
+
+            state.students.push(student);
+            saveState();
+
+            // Reset Form
+            document.getElementById('student-form').reset();
+            document.getElementById('stu-availability').value = '';
+            document.getElementById('availability-preview').classList.add('hidden');
+            document.getElementById('availability-preview').innerHTML = '';
+            document.getElementById('custom-freq').classList.add('hidden');
+            
+            updateStudentList();
+            showToast(`学生 ${name} 添加成功`, 'success');
+        }
+
+        function updateStudentList() {
+            const list = document.getElementById('student-list-mini');
+            const count = document.getElementById('student-count');
+            
+            count.textContent = state.students.length;
+            
+            if (state.students.length === 0) {
+                list.innerHTML = '<li class="text-center text-gray-400 text-sm py-4 italic">暂无学生信息</li>';
+                return;
+            }
+
+            list.innerHTML = '';
+            state.students.forEach((stu, index) => {
+                const li = document.createElement('li');
+                li.className = "flex justify-between items-center bg-white p-2 rounded border border-gray-100 shadow-sm text-sm";
+                li.innerHTML = `
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <span class="font-bold text-indigo-600 truncate">${stu.name}</span>
+                        <span class="text-xs text-gray-500 bg-gray-100 px-1 rounded">${stu.instrument}</span>
+                        <span class="text-xs text-gray-400">${stu.frequency}次/周</span>
+                    </div>
+                    <button onclick="removeStudent(${index})" class="text-gray-400 hover:text-red-500 transition-colors">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function removeStudent(index) {
+            state.students.splice(index, 1);
+            updateStudentList();
+            saveState();
+            showToast('学生已移除', 'info');
+        }
+
+        function updateStudentCount() {
+            document.getElementById('student-count').textContent = state.students.length;
+        }
+
+        // --- Scheduling Algorithm ---
+        function runAutoSchedule() {
+            if (state.students.length === 0) {
+                showToast('请先添加学生', 'error');
+                return;
+            }
+
+            const startStr = document.getElementById('start-date').value;
+            const endStr = document.getElementById('end-date').value;
+
+            if (!startStr || !endStr) {
+                showToast('请设置开始和结束日期', 'error');
+                return;
+            }
+
+            if (new Date(startStr) > new Date(endStr)) {
+                showToast('开始日期不能晚于结束日期', 'error');
+                return;
+            }
+
+            // Clear existing schedule
+            state.schedule = {};
+            state.conflicts = {};
+            state.dates = generateDateRange(startStr, endStr);
+
+            // 1. Read current time slots from settings
+            const timeSlotsInput = document.getElementById('time-slots-input').value.trim();
+            const timeSlots = timeSlotsInput ? timeSlotsInput.split(/[,，\s]+/).filter(Boolean) : TIME_SLOTS;
+
+            // 2. Create a map of all possible slots for quick lookup
+            const allSlots = [];
+            state.dates.forEach(date => {
+                const dayName = getDayName(date);
+                timeSlots.forEach(time => {
+                    allSlots.push({
+                        date,
+                        time,
+                        dayName,
+                        key: `${date}-${time}`
+                    });
+                });
+            });
+
+            // 3. Iterate through students (first-come-first-serve)
+            state.students.forEach(student => {
+                let lessonsAssigned = 0;
+                const targetLessons = calculateTargetLessons(student.frequency, state.dates.length);
+
+                for (const slot of allSlots) {
+                    if (lessonsAssigned >= targetLessons) break;
+
+                    const slotKey = `${slot.dayName}-${slot.time}`;
+                    if (!student.availability.has(slotKey)) continue;
+
+                    if (state.schedule[slot.key]) continue;
+
+                    // Book it
+                    state.schedule[slot.key] = {
+                        studentId: student.id,
+                        studentName: student.name,
+                        instrument: student.instrument
+                    };
+                    lessonsAssigned++;
+                }
+            });
+
+            // 4. Conflict detection: for each booked slot, find other students who also want it
+            Object.keys(state.schedule).forEach(key => {
+                const [date, time] = extractDateAndTime(key);
+                const dayName = getDayName(date);
+                const slotKey = `${dayName}-${time}`;
+
+                const bookedStudent = state.schedule[key];
+                const conflictingStudents = state.students.filter(s =>
+                    s.id !== bookedStudent.studentId && s.availability.has(slotKey)
+                );
+
+                if (conflictingStudents.length > 0) {
+                    state.conflicts[key] = conflictingStudents.map(s => ({
+                        studentName: s.name,
+                        instrument: s.instrument
+                    }));
+                }
+            });
+
+            renderScheduleTable();
+            saveState();
+            showToast('排课完成！', 'success');
+        }
+
+        // Helper: extract date and time from composite key "YYYY-MM-DD-HH:mm"
+        function extractDateAndTime(key) {
+            // key format: "YYYY-MM-DD-HH:mm" e.g. "2026-07-06-09:00"
+            const lastDash = key.lastIndexOf('-');
+            const date = key.substring(0, lastDash);
+            const time = key.substring(lastDash + 1);
+            return [date, time];
+        }
+
+        // Helper: calculate end time from start time + current duration setting
+        function calcEndTimeForDisplay(startTime) {
+            const duration = state.settings.duration;
+            const [h, m] = startTime.split(':').map(Number);
+            const totalMin = h * 60 + m + duration;
+            const endH = Math.floor(totalMin / 60);
+            const endM = totalMin % 60;
+            return `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+        }
+
+        function calculateTargetLessons(freqPerWeek, totalDays) {
+            const weeks = Math.ceil(totalDays / 7);
+            return freqPerWeek * weeks;
+        }
+
+        function generateDateRange(start, end) {
+            const dates = [];
+            let current = new Date(start);
+            const endDate = new Date(end);
+            
+            while (current <= endDate) {
+                dates.push(current.toISOString().split('T')[0]);
+                current.setDate(current.getDate() + 1);
+            }
+            return dates;
+        }
+
+        function getDayName(dateStr) {
+            const date = new Date(dateStr);
+            const day = date.getDay(); // 0 is Sunday
+            // Adjust to match Mon-Sun array
+            const map = [6, 0, 1, 2, 3, 4, 5]; // Sun->6, Mon->0...
+            return WEEKDAYS[map[day]];
+        }
+
+        // --- Mobile Sidebar Toggle ---
+        let sidebarVisible = true;
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const btnText = document.getElementById('toggle-btn-text');
+            const btnIcon = document.querySelector('#toggle-sidebar-btn i');
+
+            sidebarVisible = !sidebarVisible;
+
+            if (sidebarVisible) {
+                sidebar.classList.remove('hidden');
+                btnText.textContent = '查看课程表';
+                btnIcon.className = 'fa-solid fa-eye';
+            } else {
+                sidebar.classList.add('hidden');
+                btnText.textContent = '填写信息';
+                btnIcon.className = 'fa-solid fa-pen-to-square';
+            }
+        }
+
+        // Auto-show sidebar when resizing to desktop width (>= 768px)
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 768 && !sidebarVisible) {
+                toggleSidebar();
+            }
+        });
+
+        function clearSchedule() {
+            state.schedule = {};
+            state.conflicts = {};
+            state.dates = [];
+            document.getElementById('schedule-table').classList.add('hidden');
+            document.getElementById('empty-state').classList.remove('hidden');
+            document.getElementById('schedule-summary').textContent = "请设置日期范围并添加学生后开始排课";
+            saveState();
+            showToast('排课表已清空', 'info');
+        }
+
+        // --- Rendering Results ---
+        function renderScheduleTable() {
+            const table = document.getElementById('schedule-table');
+            const theadRow = document.getElementById('table-header-row');
+            const tbody = document.getElementById('table-body');
+            const emptyState = document.getElementById('empty-state');
+            const summary = document.getElementById('schedule-summary');
+
+            if (state.dates.length === 0) {
+                table.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            table.classList.remove('hidden');
+
+            // Read current duration (minutes) for time range calculation
+            const duration = state.settings.duration;
+
+            // Update Summary
+            const bookedCount = Object.keys(state.schedule).length;
+            const conflictCount = Object.keys(state.conflicts).length;
+            let summaryText = `共 ${state.dates.length} 天，已安排 ${bookedCount} 节课程`;
+            if (conflictCount > 0) {
+                summaryText += ` | ⚠ ${conflictCount} 处冲突`;
+            }
+            summary.textContent = summaryText;
+
+            // Render Header
+            theadRow.innerHTML = '<th class="border border-gray-300 p-2 text-left bg-gray-100 w-28 sticky left-0 z-20">时间段</th>';
+            state.dates.forEach(date => {
+                const th = document.createElement('th');
+                th.className = "border border-gray-300 p-2 text-center min-w-[100px] bg-gray-50";
+                const dayName = getDayName(date);
+                const dateObj = new Date(date);
+                const displayDate = `${dateObj.getMonth()+1}/${dateObj.getDate()}`;
+                th.innerHTML = `<div class="text-xs text-gray-500">${dayName}</div><div class="font-bold">${displayDate}</div>`;
+                theadRow.appendChild(th);
+            });
+
+            // Render Body
+            tbody.innerHTML = '';
+            const timeSlotsInput = document.getElementById('time-slots-input').value.trim();
+            const timeSlots = timeSlotsInput ? timeSlotsInput.split(/[,，\s]+/).filter(Boolean) : TIME_SLOTS;
+            timeSlots.forEach(time => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50";
+
+                // Time Label — show range: "09:00-10:00"
+                const endTime = calcEndTimeForDisplay(time);
+                const tdLabel = document.createElement('td');
+                tdLabel.className = "border border-gray-300 p-2 text-center font-medium text-gray-600 bg-gray-100 sticky left-0 z-10 text-xs leading-tight";
+                tdLabel.innerHTML = `<div>${time}</div><div class="text-[10px] text-gray-400">↓</div><div>${endTime}</div>`;
+                tr.appendChild(tdLabel);
+
+                // Cells
+                state.dates.forEach(date => {
+                    const td = document.createElement('td');
+                    td.className = "border border-gray-300 p-1 align-top relative cursor-pointer transition-colors hover:bg-blue-50";
+                    td.style.minHeight = Math.max(72, duration * 1.2) + 'px';
+                    td.style.height = Math.max(72, duration * 1.2) + 'px';
+                    const key = `${date}-${time}`;
+                    const booking = state.schedule[key];
+                    const cellConflicts = state.conflicts[key] || [];
+
+                    if (booking) {
+                        // Determine color based on instrument
+                        const colors = {
+                            '竹笛': 'bg-blue-100 border-blue-200 text-blue-800',
+                            '葫芦丝': 'bg-emerald-100 border-emerald-200 text-emerald-800',
+                            '钢琴': 'bg-blue-100 border-blue-200 text-blue-800',
+                            '吉他': 'bg-orange-100 border-orange-200 text-orange-800',
+                            '小提琴': 'bg-purple-100 border-purple-200 text-purple-800',
+                            '架子鼓': 'bg-red-100 border-red-200 text-red-800',
+                            '声乐': 'bg-green-100 border-green-200 text-green-800',
+                            '尤克里里': 'bg-yellow-100 border-yellow-200 text-yellow-800'
+                        };
+                        const colorClass = colors[booking.instrument] || 'bg-gray-100 border-gray-200 text-gray-800';
+
+                        // Build conflict tags HTML
+                        let conflictHtml = '';
+                        if (cellConflicts.length > 0) {
+                            const conflictTags = cellConflicts.map(c =>
+                                `<span class="bg-red-100 text-red-700 px-1 py-0.5 rounded border border-red-300 text-[9px] leading-none whitespace-nowrap" title="冲突: ${c.studentName}(${c.instrument})">${c.studentName}</span>`
+                            ).join(' ');
+                            conflictHtml = `
+                                <div class="mt-1 pt-1 border-t border-red-200 flex flex-wrap gap-0.5 justify-center">
+                                    ${conflictTags}
+                                </div>`;
+                        }
+
+                        td.innerHTML = `
+                            <div class="h-full w-full rounded text-xs flex flex-col">
+                                <div class="flex-1 p-1 rounded ${colorClass} border flex flex-col justify-center items-center text-center shadow-sm select-none">
+                                    <div class="font-bold truncate w-full">${booking.studentName}</div>
+                                    <div class="text-[10px] opacity-75">${booking.instrument}</div>
+                                    <div class="text-[9px] opacity-60 mt-0.5">${time}-${endTime}</div>
+                                </div>
+                                ${conflictHtml}
+                            </div>
+                        `;
+                        td.onclick = () => openSlotModal(key, booking);
+                    } else if (cellConflicts.length > 0) {
+                        // Slot is free but has students who want it (shouldn't normally happen, but handle gracefully)
+                        td.innerHTML = `
+                            <div class="h-full w-full p-1 rounded text-xs border border-dashed border-red-300 bg-red-50 flex flex-col justify-center items-center text-center">
+                                <div class="text-red-500 text-[10px] font-medium">可排学生</div>
+                                ${cellConflicts.map(c => `<div class="text-red-600 text-[9px] truncate w-full">${c.studentName}</div>`).join('')}
+                            </div>
+                        `;
+                        td.onclick = () => openSlotModal(key, null);
+                    } else {
+                        td.onclick = () => openSlotModal(key, null);
+                    }
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Manual Adjustment & Modal ---
+        function openSlotModal(key, booking) {
+            const modal = document.getElementById('slot-modal');
+            const title = document.getElementById('modal-title');
+            const content = document.getElementById('modal-content');
+            const actions = document.getElementById('modal-actions');
+
+            const [date, time] = extractDateAndTime(key);
+            const endTime = calcEndTimeForDisplay(time);
+            const dayName = getDayName(date);
+
+            modal.classList.remove('hidden');
+
+            if (booking) {
+                // View / Cancel Booking
+                title.textContent = "课程详情";
+
+                // Check conflicts for this slot
+                const slotConflicts = state.conflicts[key] || [];
+                let conflictHtml = '';
+                if (slotConflicts.length > 0) {
+                    conflictHtml = `
+                        <div class="mt-2 p-2 bg-red-50 border border-red-200 rounded">
+                            <p class="text-xs text-red-600 font-medium mb-1">⚠ 时间冲突学生：</p>
+                            ${slotConflicts.map(c => `<p class="text-xs text-red-500">${c.studentName} (${c.instrument})</p>`).join('')}
+                        </div>`;
+                }
+
+                content.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">时间</span>
+                            <span class="font-medium">${date} (${dayName}) ${time} - ${endTime}</span>
+                        </div>
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">学生</span>
+                            <span class="font-medium">${booking.studentName}</span>
+                        </div>
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">乐器</span>
+                            <span class="font-medium">${booking.instrument}</span>
+                        </div>
+                        ${conflictHtml}
+                    </div>
+                `;
+                actions.innerHTML = `
+                    <button onclick="closeModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">关闭</button>
+                    <button onclick="cancelBooking('${key}')" class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 transition-colors">取消课程</button>
+                `;
+            } else {
+                // Assign Student (Manual)
+                title.textContent = "安排课程";
+                
+                // Find students available at this time
+                const slotKey = `${dayName}-${time}`;
+                const availableStudents = state.students.filter(s => s.availability.has(slotKey));
+
+                if (availableStudents.length === 0) {
+                    content.innerHTML = `<p class="text-gray-500 text-center py-4">该时间段没有学生可用。</p>`;
+                    actions.innerHTML = `<button onclick="closeModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors w-full">关闭</button>`;
+                    return;
+                }
+
+                let optionsHtml = availableStudents.map(s => 
+                    `<option value="${s.id}">${s.name} - ${s.instrument}</option>`
+                ).join('');
+
+                content.innerHTML = `
+                    <div class="space-y-4">
+                        <p class="text-sm text-gray-600">为 <strong>${date} (${dayName}) ${time} - ${endTime}</strong> 选择学生：</p>
+                        <select id="manual-assign-select" class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                `;
+                actions.innerHTML = `
+                    <button onclick="closeModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">取消</button>
+                    <button onclick="confirmManualAssign('${key}')" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition-colors">确认安排</button>
+                `;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('slot-modal').classList.add('hidden');
+        }
+
+        function cancelBooking(key) {
+            delete state.schedule[key];
+            renderScheduleTable();
+            closeModal();
+            saveState();
+            showToast('课程已取消', 'info');
+        }
+
+        function confirmManualAssign(key) {
+            const select = document.getElementById('manual-assign-select');
+            const studentId = select.value;
+            const student = state.students.find(s => s.id === studentId);
+
+            if (student) {
+                state.schedule[key] = {
+                    studentId: student.id,
+                    studentName: student.name,
+                    instrument: student.instrument
+                };
+                renderScheduleTable();
+                closeModal();
+                saveState();
+                showToast('课程安排成功', 'success');
+            }
+        }
+
+        // --- Utilities ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass, icon;
+            switch(type) {
+                case 'success':
+                    bgClass = 'bg-green-500';
+                    icon = '<i class="fa-solid fa-check-circle"></i>';
+                    break;
+                case 'error':
+                    bgClass = 'bg-red-500';
+                    icon = '<i class="fa-solid fa-circle-exclamation"></i>';
+                    break;
+                default:
+                    bgClass = 'bg-gray-700';
+                    icon = '<i class="fa-solid fa-circle-info"></i>';
+            }
+
+            toast.className = `${bgClass} text-white px-4 py-3 rounded shadow-lg flex items-center gap-3 toast-enter pointer-events-auto min-w-[200px]`;
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                toast.style.transition = 'all 0.3s ease-out';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- State Persistence (localStorage) ---
+        let _loadingState = false;
+
+        function saveState() {
+            if (_loadingState) return; // Don't save while loading
+            try {
+                // Also persist the time-slots textarea value and duration settings
+                const persistData = {
+                    students: state.students.map(s => ({
+                        id: s.id,
+                        name: s.name,
+                        instrument: s.instrument,
+                        frequency: s.frequency,
+                        availability: Array.from(s.availability)
+                    })),
+                    settings: {
+                        duration: state.settings.duration,
+                        startDate: document.getElementById('start-date').value,
+                        endDate: document.getElementById('end-date').value,
+                        timeSlotsInput: document.getElementById('time-slots-input').value
+                    },
+                    schedule: state.schedule,
+                    conflicts: state.conflicts,
+                    dates: state.dates
+                };
+                localStorage.setItem('schedule_tool_state', JSON.stringify(persistData));
+            } catch (e) {
+                // Silently fail if localStorage is full or unavailable
+                console.warn('Failed to save state:', e);
+            }
+        }
+
+        function loadState() {
+            _loadingState = true;
+            try {
+                const saved = localStorage.getItem('schedule_tool_state');
+                if (!saved) { _loadingState = false; return; }
+
+                const persistData = JSON.parse(saved);
+
+                // Restore students with Set-based availability
+                if (persistData.students && Array.isArray(persistData.students)) {
+                    state.students = persistData.students.map(s => ({
+                        ...s,
+                        availability: new Set(s.availability || [])
+                    }));
+                }
+
+                // Restore settings
+                if (persistData.settings) {
+                    state.settings.duration = persistData.settings.duration || 30;
+                    if (persistData.settings.startDate) {
+                        document.getElementById('start-date').value = persistData.settings.startDate;
+                        state.settings.startDate = persistData.settings.startDate;
+                    }
+                    if (persistData.settings.endDate) {
+                        document.getElementById('end-date').value = persistData.settings.endDate;
+                        state.settings.endDate = persistData.settings.endDate;
+                    }
+                    if (persistData.settings.timeSlotsInput) {
+                        document.getElementById('time-slots-input').value = persistData.settings.timeSlotsInput;
+                    }
+                    // Update duration button UI
+                    setDuration(state.settings.duration);
+                }
+
+                // Restore schedule
+                if (persistData.schedule) {
+                    state.schedule = persistData.schedule;
+                }
+                if (persistData.conflicts) {
+                    state.conflicts = persistData.conflicts;
+                }
+                if (persistData.dates && Array.isArray(persistData.dates)) {
+                    state.dates = persistData.dates;
+                }
+
+                // Refresh UI
+                updateStudentList();
+                if (state.dates.length > 0) {
+                    renderScheduleTable();
+                }
+            } catch (e) {
+                console.warn('Failed to load state:', e);
+            }
+            _loadingState = false;
+        }
+
+        function exportData() {
+            // Save current state first
+            saveState();
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "schedule_data.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            showToast('数据已保存', 'success');
+        }
+
+        // --- Image Download ---
+        function downloadAsImage() {
+            const scheduleWrapper = document.getElementById('schedule-wrapper');
+            const emptyState = document.getElementById('empty-state');
+            const scheduleTable = document.getElementById('schedule-table');
+
+            // Check if there's content to capture
+            if (scheduleTable.classList.contains('hidden') && !emptyState.classList.contains('hidden')) {
+                showToast('暂无排课数据可供下载', 'error');
+                return;
+            }
+
+            showToast('正在生成图片...', 'info');
+
+            // Use html2canvas to capture the schedule area
+            if (typeof html2canvas !== 'undefined') {
+                html2canvas(scheduleWrapper, {
+                    backgroundColor: '#ffffff',
+                    scale: 2,
+                    useCORS: true,
+                    logging: false
+                }).then(canvas => {
+                    // Convert to download link
+                    const link = document.createElement('a');
+                    link.download = '课程表_' + new Date().toISOString().split('T')[0] + '.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    showToast('图片下载成功', 'success');
+                }).catch(err => {
+                    console.error('Image generation failed:', err);
+                    // Fallback: try without scale option
+                    html2canvas(scheduleWrapper, {
+                        backgroundColor: '#ffffff',
+                        useCORS: true,
+                        logging: false
+                    }).then(canvas => {
+                        const link = document.createElement('a');
+                        link.download = '课程表_' + new Date().toISOString().split('T')[0] + '.png';
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                        showToast('图片下载成功', 'success');
+                    }).catch(err2 => {
+                        showToast('图片生成失败，请尝试使用打印功能', 'error');
+                    });
+                });
+            } else {
+                // html2canvas not loaded, try dynamic loading
+                showToast('正在加载图片组件...', 'info');
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+                script.onload = () => downloadAsImage();
+                script.onerror = () => showToast('图片组件加载失败，请检查网络连接', 'error');
+                document.head.appendChild(script);
+            }
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('slot-modal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+    </script>
+</body>
+</html>
